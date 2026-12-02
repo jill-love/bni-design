@@ -408,14 +408,17 @@ def test_a_failed_pot_with_no_spare_leaves_the_experiment(tmp_path):
         S.fail(d2, _first(d2, role=dc.SPARE).barcode)
 
 
-# ---------------------------------------------------------------- spares: 5 working days
+# ---------------------------------------------------------------- spares: a week later
 @pytest.mark.parametrize("weekday", range(7))
 def test_spares_go_at_the_swap_session_whatever_day_they_were_planted(tmp_path, weekday):
-    """The 'Run swaps' task is 5 working days after planting: a Sunday planting's session
-    is the Friday, 5 days later, and its spares go then."""
+    """The 'Run swaps' task is a week after planting; a Saturday or Sunday planting's
+    week ends on a weekend, so its session is the Monday after. Its spares go then."""
     plant = DAY - dt.timedelta(days=DAY.weekday()) + dt.timedelta(days=weekday)
     d = dc.build(p0_plan(planting_date=plant, spares_per_genotype_per_group=2))
-    session = dc.workday(plant, 5)
+    week = plant + dt.timedelta(days=7)
+    session = week if weekday < 5 else week + dt.timedelta(days=7 - weekday)
+    assert session.weekday() == (weekday if weekday < 5 else 0)
+    assert dc.swap_day(plant) == session
     task = next(t for t in d.tasks() if t.name.startswith("Run swaps"))
     assert task.date == session
     assert not S.discard_spares(d, session - dt.timedelta(days=1))
@@ -434,7 +437,7 @@ def test_a_session_relabels_spares_and_prints_the_groups_that_are_ready(tmp_path
     spare = S.eligible_spares(d, f)[0]
     session = [S.swap(d, f.barcode, spare.barcode, DAY)]
     first = d.group_planting(1)
-    day = dc.workday(first, 5)                       # group 1's session: group 2 not due
+    day = dc.swap_day(first)                         # group 1's session: group 2 not due
     S.discard_spares(d, day)
     lab = S.save_session(path, d, session, session, day)
     assert lab["groups"] == [1] and lab["relabel"] == 1
@@ -482,7 +485,7 @@ def test_a_group_with_spares_left_waits_and_prints_once(tmp_path):
 def test_a_group_without_spares_prints_on_its_swap_day(tmp_path):
     d, path = _map(tmp_path, p0_plan(spares_per_genotype_per_group=0, spare_percent=0))
     assert not [p for p in d.pots if p.role == dc.SPARE]
-    day = dc.workday(d.group_planting(1), 5)
+    day = dc.swap_day(d.group_planting(1))
     assert S.ready_groups(d, day - dt.timedelta(days=1)) == set()   # not before its day
     lab = S.save_session(path, d, [], [], day)
     assert lab["groups"] == [1] and lab["relabel"] == 0

@@ -259,19 +259,18 @@ def record(d: dc.Design, sw: dc.Swap) -> None:
         fail(d, sw.failed, sw.date, sw.note)
 
 
-# a planting day's spares are kept until its swap session: 5 working days after planting
-# (the "Run swaps" task, after the 5 germination checks), whatever weekday it was planted
-SPARE_WORKDAYS = dc.TASK_LAGS["swaps"]
+# a planting day's spares are kept until its swap session (the "Run swaps" task): at
+# least a week after planting, a weekend moved to the Monday (dc.swap_day)
 
 
 def spares_due(d: dc.Design, p: dc.Pot, on: dt.date) -> bool:
     """`p`'s planting day has had its swap session by `on`."""
-    return on >= dc.workday(planted(d, p), SPARE_WORKDAYS)
+    return on >= dc.swap_day(planted(d, p))
 
 
 def discard_spares(d: dc.Design, on: dt.date | None = None) -> list[str]:
     """Unused spares become DISCARDED (no longer grown). With `on` (the day of the
-    swaps), only spares planted at least SPARE_WORKDAYS working days before it: a later
+    swaps), only spares whose planting day's swap session has come: a later
     planting day keeps its spares until its own swap session. Returns the barcodes."""
     out = []
     for p in d.pots:
@@ -300,12 +299,12 @@ def label_log(path: str) -> list[tuple]:
 
 def ready_groups(d: dc.Design, day: dt.date, printed=()) -> set[int]:
     """Planting groups whose harvest and KCl labels can be written on `day`: their swap
-    session is due (SPARE_WORKDAYS after planting), they have no unused spare left (so
+    session is due (dc.swap_day), they have no unused spare left (so
     their harvested pots are final), and theirs have not been written yet."""
     left = {p.group for p in d.pots if p.role == dc.SPARE}
     return {g for g in range(1, d.groups + 1)
             if g not in printed and g not in left
-            and day >= dc.workday(d.group_planting(g), SPARE_WORKDAYS)}
+            and day >= dc.swap_day(d.group_planting(g))}
 
 
 def save_session(path: str, d: dc.Design, swaps: list[dc.Swap], session: list[dc.Swap],

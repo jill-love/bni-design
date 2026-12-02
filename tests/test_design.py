@@ -512,8 +512,19 @@ def test_a_swaps_task_a_week_after_each_planting_day():
         plant = _named(t, "Label, plant seed")
         swaps = _named(t, "Run swaps")
         assert len(swaps) == len(plant)                             # one per planting day
-        assert sorted(x.date for x in swaps) == sorted(dc.workday(x.date, 5) for x in plant)
+        assert sorted(x.date for x in swaps) == sorted(dc.swap_day(x.date) for x in plant)
         assert all(x.date.weekday() < 5 for x in swaps)
+        assert all((x.date - p.date).days >= 7 for x, p in zip(sorted(swaps, key=lambda t: t.date),
+                                                               sorted(plant, key=lambda t: t.date)))
+
+
+def test_swap_day_is_a_week_later_or_the_monday_after():
+    # BNI-P1's planting days: Wed 25, Fri 27, Sun 29 Nov, Tue 1 Dec
+    days = [dt.date(2026, 11, 25), dt.date(2026, 11, 27), dt.date(2026, 11, 29),
+            dt.date(2026, 12, 1), dt.date(2026, 11, 28)]
+    assert [dc.swap_day(x) for x in days] == [
+        dt.date(2026, 12, 2), dt.date(2026, 12, 4), dt.date(2026, 12, 7),
+        dt.date(2026, 12, 8), dt.date(2026, 12, 7)]
 
 
 def test_treatments_are_made_the_working_day_before_the_first():
@@ -648,7 +659,8 @@ def test_a_planting_date_typed_over_moves_its_group(tmp_path):
     for c in ("B", "D"):                                     # (its cohorts follow it)
         d.offsets[c] += 3
     moved = [(t.name, d.anchor_date(t.anchor) if t.lag is None
-              else dc.workday(d.anchor_date(t.anchor), t.lag), t.notes)
+              else dc.workday(d.anchor_date(t.anchor) + dt.timedelta(days=t.days), t.lag),
+              t.notes)
              for t in rows if t.anchor[0] != "water"]
     water = [("Maintenance watering", day, d.water_who(day)) for day in d.water_days_all()]
     strip = lambda rows: sorted(((n, day, "" if n.startswith("KCl") else x)
