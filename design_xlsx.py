@@ -731,7 +731,7 @@ def _asana(wb, d: dc.Design, refs: Refs) -> None:
     extra = [dc.Task(None, "Maintenance watering", "Watering", "", ("water", n_water + k),
                      kind="watering") for k in range(1, WATER_SLACK + 1)]
     for r, t in enumerate(tasks + extra, 2):
-        x = refs.anchor(t.anchor)
+        x = refs.anchor(t.anchor) + (f"+{t.days}" if t.days else "")
         due = (x if t.lag is None else f"WORKDAY({x},{t.lag})")
         if t.anchor[0] == "water":
             B = f"B{r}"

@@ -48,7 +48,7 @@ builds one row per pot, then:
      repeat is its own task): soil, planting and labelling around each planting day,
      the ZeaL germination check on the weekdays of the week after planting, watering,
      treatment, flood, N2O, harvest, then KCl, dry weights and washing a set number of
-     working days later (TASK_LAGS).
+     working days later (TASK_LAGS); the swap session a week after planting (swap_day).
 
 The same `seed` always gives the same design. Nothing here knows about Excel; the
 workbook (design_xlsx.py) writes what this computes, plus formulas so the dates can be
@@ -84,8 +84,6 @@ GONE = (FAILED, DISCARDED)
 TASK_LAGS = {
     "prefill": -1,          # pre-fill pots: the working day before planting
     "print_labels": -1,     # the pot labels: the working day before the first planting
-    "swaps": 5,             # run the swap tool: a week (5 working days) after each planting;
-                            # the group's harvest labels are printed and put on the same day
     "make_treatments": -1,  # make the treatments: the working day before the first treatment
     "kcl_extract": 1,       # KCl batch 1: the working day after the LAST harvest; batch k: k
     "kcl_ship": 1,          # prep the extracts for shipping: the working day after the last batch
@@ -124,6 +122,15 @@ LABEL_COPIES = {
 
 KCL_BATCH_MAX = 72         # soil samples one KCl extraction can take
 GERMINATION_WORKDAYS = 5    # ZeaL germination check: the weekdays of the week after planting
+SWAP_DAYS = 7               # swap session: at least a week after planting, a weekend moved to
+                            # the Monday; the group's harvest labels are printed and put on then
+
+
+def swap_day(planted: dt.date) -> dt.date:
+    """A planting day's swap session: SWAP_DAYS calendar days later, or the Monday after
+    when that is a Saturday or Sunday. (= the working day after day SWAP_DAYS - 1, which is
+    how the workbook writes it: WORKDAY(planting + 6, 1).)"""
+    return workday(planted + dt.timedelta(days=SWAP_DAYS - 1), 1)
 
 
 # ======================================================================================
@@ -775,8 +782,8 @@ class Swap:
 
 @dataclass
 class Task:
-    """A dated piece of work. The date is `lag` working days from `anchor` (lag None: the
-    anchor day itself, weekend or not), so the workbook can write it as a formula on the
+    """A dated piece of work. The date is `lag` working days from `anchor` + `days`
+    calendar days (lag None: that day itself, weekend or not), so the workbook can write it as a formula on the
     timeline. Anchors: ("plant", g, cohort), ("treat", g, cohort), ("flood", g, cohort),
     ("n2o", g, cohort, offset), ("water", n) = the n-th watering day of the experiment."""
     date: dt.date
@@ -785,6 +792,7 @@ class Task:
     notes: str = ""
     anchor: tuple = ()
     lag: int | None = None
+    days: int = 0                  # calendar days added to the anchor before the lag
     kind: str = ""                 # TASK_KINDS key: who does it (the team file's roles)
     step: int = 0                  # order among a day's tasks of one section (swaps, then
                                    # print the labels, then put them on)
@@ -949,10 +957,12 @@ class Design:
         many = self.groups > 1
         who = lambda g, c: f"cohort {c}" + (f", group {g}" if many else "")
 
-        def add(anchor, n, name, section, notes="", kind="", step=0):
-            day = self.anchor_date(anchor)
+        def add(anchor, n, name, section, notes="", kind="", step=0, days=0):
+            day = self.anchor_date(anchor) + dt.timedelta(days=days)
             day = day if n is None else workday(day, n)
-            out.append(Task(day, name, section, notes, anchor, n, kind, step))
+            out.append(Task(day, name, section, notes, anchor, n, days, kind, step))
+        # the swap session: SWAP_DAYS after planting, a weekend moved to Monday (swap_day)
+        SWAP = SWAP_DAYS - 1
 
         for g in range(1, self.groups + 1):
             for day, cs in self.planting_days(g):       # one planting date per group
@@ -972,27 +982,27 @@ class Design:
                 nsp = sum(p.group == g and p.role == SPARE for p in self.pots)
                 hv = sum(p.group == g and p.role in (MEASURED, SACRIFICIAL) for p in self.pots)
                 k = LABEL_COPIES
-                add(at, lag["swaps"], f"Run swaps: replace failed pots with spares, discard "
+                add(at, 1, f"Run swaps: replace failed pots with spares, discard "
                     f"unused spares{sfx}", "Planting",
                     f"swap tool (run_swaps.bat) on the design map: add the swaps, tick "
                     f"Discard unused spares, Save; {nsp} spare(s) planted that day. Stick each "
                     f"label of the session's labels_RELABEL.zpl over its promoted spare's "
                     f"SPARE label; remove the failed pots and discarded spares; reload the "
-                    f"trial in the dosing station", "swaps", step=0)
+                    f"trial in the dosing station", "swaps", step=0, days=SWAP)
                 # the group's harvest and KCl labels exist once its swaps are saved
                 # (about one per pot to harvest: a failed pot with no spare has none)
-                add(at, lag["swaps"], f"Print harvest and KCl labels{sfx}", "Planting",
+                add(at, 1, f"Print harvest and KCl labels{sfx}", "Planting",
                     f"from the swap session's label folder (labels_<map>_swaps_<date>): "
                     f"labels_HARVEST_SHOOT.zpl and labels_HARVEST_ROOT.zpl "
                     f"({k['biomass_bag'] * hv} bag labels), labels_KCL_COLLECT, _WEIGHED, "
                     f"_TIN and _EXTRACT.zpl ({k['kcl'] * hv} KCl labels), about {hv} of each",
-                    "print_harvest_labels", step=1)
-                add(at, lag["swaps"], f"Label KCl collection tubes and shoot and root "
+                    "print_harvest_labels", step=1, days=SWAP)
+                add(at, 1, f"Label KCl collection tubes and shoot and root "
                     f"bags{sfx}", "Planting",
                     f"{hv} KCl collection tubes and {k['biomass_bag'] * hv} bags (a shoot and "
                     f"a root bag per pot to harvest), in harvest order. Keep the weighed "
                     f"tube, soil water tin and extract tube labels for the KCl extractions",
-                    "apply_harvest_labels", step=2)
+                    "apply_harvest_labels", step=2, days=SWAP)
                 # one task per treatment day: cohorts treated on different days (a
                 # treatment time trial) get their own, named
                 by_day = {}

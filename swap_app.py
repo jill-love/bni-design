@@ -100,9 +100,10 @@ class SwapWindow(QtWidgets.QMainWindow):
         self.undo_b = QtWidgets.QPushButton("Remove selected (not saved yet)")
         self.undo_b.clicked.connect(self._remove)
         self.discard_cb = QtWidgets.QCheckBox(
-            "Discard unused spares of planting days that are due for swaps (5 working days)")
-        self.discard_cb.setToolTip("Discards the spares of every planting day at least 5 "
-                                   "working days before the date above (its swap session). "
+            "Discard unused spares of planting days that are due for swaps (a week after planting)")
+        self.discard_cb.setToolTip("Discards the spares of every planting day whose swap "
+                                   "session (a week after planting; a weekend moves it to "
+                                   "the Monday) is on or before the date above. "
                                    "Spares of a later planting day are kept for its own "
                                    "session.")
         self.discard_cb.toggled.connect(self._toggle_discard)
@@ -190,8 +191,7 @@ class SwapWindow(QtWidgets.QMainWindow):
             gone = sum(p.role == dc.DISCARDED and not p.swap for p in self.design.pots)
             day = self.day.date().toPython()
             waiting = sorted({gr for (_, gr) in left
-                              if day >= dc.workday(self.design.group_planting(gr),
-                                                   S.SPARE_WORKDAYS)})
+                              if day >= dc.swap_day(self.design.group_planting(gr))})
             self.spares_lbl.setText("Spares left: " + (", ".join(
                 f"{g}{f' group {gr}' if many else ''}: {n}"
                 for (g, gr), n in sorted(left.items())) or "none")

@@ -32,7 +32,7 @@ Treatment, flood, N2O and harvest may fall on any day, weekends included.
    | Label, plant seed, and initial wet-up of pots | planting day |
    | Label tables with treatment and group information per pot | planting day |
    | If using ZeaL genotypes, check for germination | every weekday of the 7 days after planting |
-   | Run swaps: replace failed pots with spares, discard unused spares | a week (5 working days) after each planting day; relabel the promoted spares (`labels_RELABEL.zpl`) |
+   | Run swaps: replace failed pots with spares, discard unused spares | a week after each planting day, or the Monday after when that is a weekend; relabel the promoted spares (`labels_RELABEL.zpl`) |
    | Print harvest and KCl labels | the same day, after the swaps: the planting group's shoot and root bag labels (2 per pot to harvest) and KCl labels (4: collection tube, weighed tube, soil water tin, extract tube), from the session's label folder. Default: Jill |
    | Label KCl collection tubes and shoot and root bags | the same day, after printing: the collection tubes and the bags only; the weighed tube, tin and extract labels wait for the KCl extractions. Default: Lina |
    | Maintenance watering | each watering day (one task per day, for every group and cohort still being watered) |
@@ -118,12 +118,12 @@ The plan can be saved and reopened (**Save plan / Open plan**, a `.json` file).
 
 When a pot fails, a spare of the **same genotype and planting group** takes over its role: cohort, treatment, rep, and its turn in the flood, N2O and harvest order. Neither pot moves and no barcode changes. A pot that fails with no spare left simply leaves the experiment; its turn in the orders stays empty.
 
-Each planting group has one swap session, the Asana task **Run swaps**: 5 working days after it is planted, after its 5 germination checks (a Sunday planting's session is the Friday).
+Each planting group has one swap session, the Asana task **Run swaps**: a week after it is planted, after its 5 germination checks. A week after a Saturday or Sunday planting is a weekend, so that session is the Monday after (planted Sat 28 Nov or Sun 29 Nov: Mon 7 Dec).
 
 1. Close the design map in Excel.
 2. Run `run_swaps.bat` (or `python swap_app.py`) and open the design map. Set the date to today.
 3. Scan or type the failed pot; pick or scan the spare (only spares of its genotype planted the same day are offered, and any other is refused); **Add swap**. If no spare is left, **Failed, no spare**. Repeat. One added by mistake can be removed until you save.
-4. Tick **Discard unused spares of planting days that are due for swaps**: the spares of every planting day at least 5 working days before the date (this group's, and any earlier one's still left). A later planting day keeps its spares for its own session.
+4. Tick **Discard unused spares of planting days that are due for swaps**: the spares of every planting day whose swap session is on or before the date (this group's, and any earlier one's still left). A later planting day keeps its spares for its own session.
 5. **Save design map.** The workbook is rebuilt from its own layout (never re-randomised): every tab follows, failed pots and discarded spares are struck through on the layout and leave `jars`, a promoted spare is bold with "(for Snnn)". Values typed into the flood, measure and harvest sheets (by barcode), edited yellow timeline inputs, admin values and tabs added by hand are kept. The old file is kept as `<name>_before_swaps_<date>.xlsx`.
 6. **Labels.** Save also writes this session's labels to `labels_<map>_swaps_<date>/`:
    - `labels_RELABEL.zpl`: a new pot label for each spare promoted in this session, with its new cohort, flood order and treatment. Scan the spare, then stick its new label over its `SPARE` label.
