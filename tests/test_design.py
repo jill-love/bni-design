@@ -343,7 +343,7 @@ def test_n2o_loads_mix_cells_and_spread_over_columns():
         for c in d.plan.cohorts:
             m = sorted((p for p in d.pots if p.group == g and p.cohort == c.name
                         and p.role == dc.MEASURED), key=lambda p: p.seq)
-            assert [p.seq for p in m] == list(range(1, len(m) + 1))
+            assert [p.seq for p in m] == list(range(m[0].seq, m[0].seq + len(m)))
             loads = Counter(p.load for p in m)
             assert all(n == dc.N2O_COLUMNS for n in list(loads.values())[:-1])
             for ld in loads:
@@ -1262,3 +1262,18 @@ def test_treatment_watering_calculates_in_the_workbook(tmp_path):
         d = dc.build(plan)
         _check_timeline(formulas, openpyxl, d, tmp_path / "x.xlsx")
         assert _asana_values(tmp_path / "x.xlsx") == _expected(d)
+
+
+def test_a_cohort_is_numbered_straight_through_its_planting_groups():
+    """No two pots of a cohort share a number: its first planting group is #1-n and
+    SAC 1-k, the next goes on from there (cohort A in groups 1 and 3: #1-15, #16-30)."""
+    for plan in (p1_plan(), big_plan(), late_plan(), p0_plan()):
+        d = dc.build(plan)
+        for c in d.plan.cohorts:
+            for role in (dc.MEASURED, dc.SACRIFICIAL):
+                mine = [p for p in d.pots if p.cohort == c.name and p.role == role]
+                assert sorted(p.seq for p in mine) == list(range(1, len(mine) + 1))
+                groups = sorted({p.group for p in mine})
+                for a, b in zip(groups, groups[1:]):      # earlier group, lower numbers
+                    assert max(p.seq for p in mine if p.group == a) < \
+                           min(p.seq for p in mine if p.group == b)

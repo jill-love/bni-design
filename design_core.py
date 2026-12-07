@@ -695,7 +695,8 @@ def place(plan: Plan, pots: list[Pot], rng: random.Random) -> None:
 # ======================================================================================
 def order_n2o(plan: Plan, pots: list[Pot], rng: random.Random) -> None:
     """Sets load, column and seq on the measured pots of every group x cohort, and seq on
-    the sacrificial pots (their harvest order on flood day)."""
+    the sacrificial pots (their harvest order on flood day). seq runs on through a
+    cohort's planting groups: a cohort's later group starts after the earlier one's."""
     from itertools import permutations
     by_gc = defaultdict(list)
     for p in pots:
@@ -737,6 +738,14 @@ def order_n2o(plan: Plan, pots: list[Pot], rng: random.Random) -> None:
         # seq follows load, then column (the order the chambers are filled)
         for k, p in enumerate(sorted(seq, key=lambda p: (p.load, p.column)), 1):
             p.seq = k
+    # number each cohort straight through its planting groups, so no two pots of a cohort
+    # share a number (cohort A: #1-15 in group 1, #16-30 in group 3; SAC 1-6, then 7-12).
+    # The order inside a flood is unchanged; only where its count starts.
+    start = Counter()
+    for (g, c, role), members in sorted(by_gc.items()):
+        for p in members:
+            p.seq += start[(c, role)]
+        start[(c, role)] += len(members)
 
 
 # ======================================================================================
