@@ -100,7 +100,8 @@ def test_flood_order_is_the_flood_sheets():
     for g, c in d.cells():
         mine = sorted((p for p in d.pots if p.group == g and p.cohort == c.name
                        and p.role == dc.MEASURED), key=lambda p: p.seq)
-        assert [p.seq for p in mine] == list(range(1, len(mine) + 1))
+        s0 = mine[0].seq                                  # a later group goes on counting
+        assert [p.seq for p in mine] == list(range(s0, s0 + len(mine)))
 
 
 def test_positions_say_s_for_slot_but_the_station_tag_keeps_its_form(tmp_path):
@@ -224,14 +225,16 @@ def test_bag_and_tube_badges():
 
 
 def test_sacrificial_pots_are_numbered_by_harvest_order():
-    """Each flood's sacrificial pots are SAC 1, SAC 2, ... in their harvest order on
-    flood day, on the pot label and on every bag and tube label."""
+    """Each flood's sacrificial pots are SAC n, SAC n+1, ... in their harvest order on
+    flood day (a cohort counting on through its planting groups), on the pot label and
+    on every bag and tube label."""
     d = dc.build(p1_plan())
     fs = LB.files(d, groups=range(1, d.groups + 1))
     for g, c in d.cells():
         sac = sorted((p for p in d.pots if p.group == g and p.cohort == c.name
                       and p.role == dc.SACRIFICIAL), key=lambda p: p.seq)
-        assert [p.seq for p in sac] == list(range(1, len(sac) + 1)) and len(sac) == 6
+        s0 = sac[0].seq
+        assert [p.seq for p in sac] == list(range(s0, s0 + len(sac))) and len(sac) == 6
         for p in sac:
             assert f"^FDSAC {p.seq}\\&^FS" in LB.zpl_label(p)
             for name in FILES[1:]:
